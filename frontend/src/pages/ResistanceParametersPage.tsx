@@ -136,14 +136,38 @@ export function ResistanceParametersPage() {
     if (!id) {
       return;
     }
-    await api.patch(`/v1/parametros-resistencia/${id}/definir-padrao`);
-    await load();
+    try {
+      await api.patch(`/v1/parametros-resistencia/${id}/definir-padrao`);
+      await load();
+      setMessage("Configuração padrão atualizada.");
+      setMessageTone("success");
+    } catch (error: unknown) {
+      setMessage(
+        getApiErrorMessage(
+          error,
+          "Não foi possível definir a configuração padrão.",
+        ),
+      );
+      setMessageTone("error");
+    }
   };
 
   const toggleActive = async (parameter: ResistanceParameter) => {
     const action = parameter.ativo ? "inativar" : "ativar";
-    await api.patch(`/v1/parametros-resistencia/${parameter.id}/${action}`);
-    await load();
+    try {
+      await api.patch(`/v1/parametros-resistencia/${parameter.id}/${action}`);
+      await load();
+      setMessage("Situação da configuração atualizada.");
+      setMessageTone("success");
+    } catch (error: unknown) {
+      setMessage(
+        getApiErrorMessage(
+          error,
+          "Não foi possível alterar a situação da configuração.",
+        ),
+      );
+      setMessageTone("error");
+    }
   };
 
   const cancelEdit = () => {

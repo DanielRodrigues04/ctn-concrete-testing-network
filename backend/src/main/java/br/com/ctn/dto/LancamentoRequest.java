@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 public record LancamentoRequest(
+        Long version,
         @NotNull LocalDate dataRegistro,
         @NotNull BigDecimal temperaturaMinima,
         @NotNull BigDecimal temperaturaMaxima,

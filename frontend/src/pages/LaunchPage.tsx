@@ -1,36 +1,39 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api, getApiErrorMessage } from "../api/client";
+import { Notice } from "../components/common/Notice";
 import { EnvironmentForm } from "../components/launch/EnvironmentForm";
 import { LaunchTable } from "../components/launch/LaunchTable";
-import { Notice } from "../components/common/Notice";
 import { PageHeader } from "../components/common/PageHeader";
 import { emptyTestRow } from "../utils/concrete";
-import type { TestAge, TestRow } from "../types/domain";
-import type { ResistanceParameter } from "../types/domain";
+import type { ResistanceParameter, TestAge, TestRow } from "../types/domain";
 
 const ages: TestAge[] = [7, 28, 60];
 
+type LoadedTest = {
+  idade: number;
+  notaFiscal: string;
+  notaFiscalAnexo?: string;
+  origem: "API" | "MANUAL";
+  compressao1Kn: string;
+  compressao2Kn?: string;
+};
+
 export function LaunchPage() {
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const initialDate = new Date().toISOString().slice(0, 10);
+  const [searchParams] = useSearchParams();
+  const [date, setDate] = useState(initialDate);
   const [minimum, setMinimum] = useState("");
   const [maximum, setMaximum] = useState("");
   const [rain, setRain] = useState(false);
-  const [rows, setRows] = useState<Record<TestAge, TestRow[]>>({
-    7: [emptyTestRow(date)],
-    28: [emptyTestRow(date)],
-    60: [emptyTestRow(date)],
-  });
+  const [rows, setRows] = useState<Record<TestAge, TestRow[]>>(() =>
+    createRows(initialDate),
+  );
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [parameter, setParameter] = useState<ResistanceParameter>();
-
-  useEffect(() => {
-    setRows((current) => ({
-      7: current[7].map((row) => ({ ...row, dataRegistro: date })),
-      28: current[28].map((row) => ({ ...row, dataRegistro: date })),
-      60: current[60].map((row) => ({ ...row, dataRegistro: date })),
-    }));
-  }, [date]);
+  const [editingId, setEditingId] = useState<number>();
+  const [version, setVersion] = useState<number>();
 
   useEffect(() => {
     api
@@ -38,6 +41,30 @@ export function LaunchPage() {
       .then((response) => setParameter(response.data))
       .catch(() => setParameter(undefined));
   }, []);
+
+  useEffect(() => {
+    const requestedDate = searchParams.get("data");
+    if (!requestedDate) {
+      return;
+    }
+    setDate(requestedDate);
+    loadDiary(requestedDate);
+  }, [searchParams]);
+
+  const loadDiary = async (requestedDate: string) => {
+    try {
+      const response = await api.get(`/v1/diarios/${requestedDate}`);
+      const diary = response.data;
+      setEditingId(diary.id);
+      setVersion(diary.version);
+      setMinimum(diary.temperaturaMinima);
+      setMaximum(diary.temperaturaMaxima);
+      setRain(diary.chuva);
+      setRows(createRowsFromDiary(requestedDate, diary.ensaios));
+    } catch {
+      setMessage("Não foi possível carregar o lançamento para edição.");
+    }
+  };
 
   const updateEnvironment = (
     field: "date" | "minimum" | "maximum" | "rain",
@@ -48,6 +75,7 @@ export function LaunchPage() {
     if (field === "maximum") setMaximum(value as string);
     if (field === "rain") setRain(value as boolean);
   };
+
   const updateRow = (
     age: TestAge,
     index: number,
@@ -61,15 +89,19 @@ export function LaunchPage() {
       ),
     }));
   };
+
   const save = async () => {
     setMessage("");
     if (!date || !minimum || !maximum || Number(minimum) > Number(maximum)) {
-      setMessage("Revise a data e as temperaturas.");
+      setMessage(
+        "Informe a data e verifique se a temperatura mínima não supera a máxima.",
+      );
       return;
     }
     setSaving(true);
     try {
-      await api.post("/v1/diarios", {
+      const request = {
+        version,
         dataRegistro: date,
         temperaturaMinima: minimum,
         temperaturaMaxima: maximum,
@@ -79,11 +111,21 @@ export function LaunchPage() {
             ...row,
             idade: age === 7 ? "SETE" : age === 28 ? "VINTE_OITO" : "SESSENTA",
             compressao2Kn: row.compressao2Kn || null,
-            origemNotaFiscal: row.origemNotaFiscal,
           })),
         ),
-      });
-      setMessage("Lançamento salvo com sucesso.");
+      };
+      if (editingId) {
+        await api.put(`/v1/diarios/${editingId}`, request);
+      } else {
+        await api.post("/v1/diarios", request);
+      }
+      setMessage(
+        editingId
+          ? "Lançamento atualizado com sucesso."
+          : "Lançamento salvo com sucesso.",
+      );
+      setEditingId(undefined);
+      setVersion(undefined);
     } catch (error: unknown) {
       setMessage(
         getApiErrorMessage(error, "Não foi possível salvar o lançamento."),
@@ -92,11 +134,12 @@ export function LaunchPage() {
       setSaving(false);
     }
   };
+
   return (
     <>
       <PageHeader
-        eyebrow="OPERAÇÃO / NOVO REGISTRO"
-        title="Lançamento diário"
+        eyebrow={editingId ? "OPERAÇÃO / EDIÇÃO" : "OPERAÇÃO / NOVO REGISTRO"}
+        title={editingId ? "Editar lançamento diário" : "Lançamento diário"}
         description="Registre as condições da concretagem e os rompimentos."
         action={
           <button className="primary" onClick={save} disabled={saving}>
@@ -104,7 +147,11 @@ export function LaunchPage() {
           </button>
         }
       />
-      {message && <Notice>{message}</Notice>}
+      {message && (
+        <Notice tone={message.includes("sucesso") ? "success" : "error"}>
+          {message}
+        </Notice>
+      )}
       {parameter && (
         <div className="parameter-context">
           Parâmetro de cálculo: <strong>{parameter.nome}</strong> · Diâmetro{" "}
@@ -125,7 +172,7 @@ export function LaunchPage() {
         onAdd={(age) =>
           setRows((current) => ({
             ...current,
-            [age]: [...current[age], emptyTestRow()],
+            [age]: [...current[age], emptyTestRow(date)],
           }))
         }
         onRemove={(age, index) =>
@@ -138,4 +185,33 @@ export function LaunchPage() {
       />
     </>
   );
+}
+
+function createRows(date: string): Record<TestAge, TestRow[]> {
+  return {
+    7: [emptyTestRow(date)],
+    28: [emptyTestRow(date)],
+    60: [emptyTestRow(date)],
+  };
+}
+
+function createRowsFromDiary(
+  date: string,
+  tests: LoadedTest[],
+): Record<TestAge, TestRow[]> {
+  const rows = createRows(date);
+  tests.forEach((test) => {
+    const age = test.idade as TestAge;
+    rows[age] = [
+      {
+        dataRegistro: date,
+        notaFiscal: test.notaFiscal,
+        notaFiscalAnexo: test.notaFiscalAnexo,
+        origemNotaFiscal: test.origem,
+        compressao1Kn: test.compressao1Kn,
+        compressao2Kn: test.compressao2Kn || "",
+      },
+    ];
+  });
+  return rows;
 }

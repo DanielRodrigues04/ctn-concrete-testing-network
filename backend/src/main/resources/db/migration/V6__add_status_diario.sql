@@ -1,0 +1,2 @@
+ALTER TABLE diario_ambiental
+    ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'FECHADO';

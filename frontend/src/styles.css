@@ -336,6 +336,66 @@ select:focus {
   overflow: auto;
   margin-top: 20px;
 }
+
+.advanced-filters,
+.report-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 14px;
+  align-items: end;
+  margin-top: 20px;
+}
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  margin: 14px 0;
+}
+
+.danger-text {
+  color: #a14949;
+}
+
+.report-breakdown {
+  margin-top: 20px;
+  padding: 22px;
+}
+
+.report-breakdown h2 {
+  margin: 0 0 18px;
+  color: #15384a;
+  font: 600 18px "Space Grotesk";
+}
+
+.breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.breakdown-grid h3 {
+  margin: 0 0 10px;
+  color: #537078;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.breakdown-grid p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid #edf1f2;
+  color: #536c73;
+  font-size: 12px;
+}
+
+.breakdown-grid strong {
+  color: #15384a;
+}
 table {
   border-collapse: collapse;
   width: 100%;
@@ -1156,6 +1216,14 @@ nav a:hover {
 
   .file-upload {
     max-width: 100%;
+  }
+
+  .breakdown-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .report-actions {
+    justify-content: flex-start;
   }
 }
 .parameter-layout {

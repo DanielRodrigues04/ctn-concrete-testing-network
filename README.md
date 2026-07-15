@@ -90,6 +90,7 @@ Datas usam `YYYY-MM-DD`.
 | `GET` | `/api/v1/diarios/{data}` | Consulta por data |
 | `PUT` | `/api/v1/diarios/{id}` | Atualiza lançamento |
 | `DELETE` | `/api/v1/diarios/{id}` | Remove lançamento |
+| `PATCH` | `/api/v1/diarios/{id}/reabrir` | Reabre lançamento fechado |
 | `GET` | `/api/v1/ensaios?page=0&size=20&notaFiscal=NF-001` | Pesquisa paginada |
 | `GET` | `/api/v1/relatorios/resumo?inicio=2026-01-01&fim=2026-01-31` | Resumo do período |
 | `GET` | `/api/v1/notas-fiscais?data=2026-01-01` | Contrato provisório de NF |
@@ -116,6 +117,8 @@ As migrations ficam em `backend/src/main/resources/db/migration`:
 - `V2__create_parametro_resistencia_and_snapshot.sql`;
 - `V3__add_nota_fiscal_anexo.sql`;
 - `V4__initialize_optimistic_versions.sql`.
+- `V5__create_historico_diario.sql`;
+- `V6__add_status_diario.sql`.
 
 O Hibernate usa `validate`; alterações de schema devem ser feitas pelo Flyway.
 

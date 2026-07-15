@@ -11,11 +11,14 @@ export type TestRow = {
 
 export type SearchResult = {
   id: number;
+  diarioId: number;
   dataRegistro: string;
   notaFiscal: string;
   idade: number;
   mpa: string;
   origem: "API" | "MANUAL";
+  notaFiscalAnexo?: string;
+  status?: "ABERTO" | "FECHADO";
 };
 
 export type ReportSummary = {
@@ -23,6 +26,9 @@ export type ReportSummary = {
   mediaMpa: string;
   maiorMpa: string;
   menorMpa: string;
+  porIdade?: Record<string, number>;
+  porNotaFiscal?: Record<string, number>;
+  abaixoDoLimite?: number;
 };
 
 export type ResistanceParameter = {

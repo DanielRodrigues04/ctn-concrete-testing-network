@@ -12,6 +12,8 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -38,6 +40,10 @@ public class DiarioAmbiental {
     @Column(nullable = false)
     private Boolean chuva;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private StatusDiario status;
+
     @OneToMany(mappedBy = "diarioAmbiental", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CorpoDeProva> corposDeProva = new ArrayList<>();
 
@@ -48,6 +54,7 @@ public class DiarioAmbiental {
 
     @PrePersist
     void prePersist() {
+        if (status == null) status = StatusDiario.FECHADO;
         createdAt = Instant.now();
         updatedAt = createdAt;
     }
@@ -58,6 +65,7 @@ public class DiarioAmbiental {
     }
 
     public Long getId() { return id; }
+    public Long getVersion() { return version; }
     public LocalDate getDataRegistro() { return dataRegistro; }
     public void setDataRegistro(LocalDate value) { dataRegistro = value; }
     public BigDecimal getTemperaturaMinima() { return temperaturaMinima; }
@@ -66,5 +74,7 @@ public class DiarioAmbiental {
     public void setTemperaturaMaxima(BigDecimal value) { temperaturaMaxima = value; }
     public Boolean getChuva() { return chuva; }
     public void setChuva(Boolean value) { chuva = value; }
+    public StatusDiario getStatus() { return status; }
+    public void setStatus(StatusDiario value) { status = value; }
     public List<CorpoDeProva> getCorposDeProva() { return corposDeProva; }
 }

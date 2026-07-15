@@ -5,10 +5,14 @@ import br.com.ctn.domain.DiarioAmbiental;
 import br.com.ctn.domain.IdadeRompimento;
 import br.com.ctn.dto.LancamentoRequest;
 import br.com.ctn.repository.DiarioRepository;
+import br.com.ctn.domain.HistoricoDiario;
+import br.com.ctn.domain.StatusDiario;
+import br.com.ctn.repository.HistoricoDiarioRepository;
 import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.NoSuchElementException;
+import jakarta.persistence.OptimisticLockException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -16,12 +20,15 @@ public class LancamentoService {
     private final DiarioRepository diarios;
     private final ResistenciaConcretoService calculo;
     private final ParametroResistenciaService parametroService;
+    private final HistoricoDiarioRepository historicos;
 
     public LancamentoService(DiarioRepository diarios, ResistenciaConcretoService calculo,
-                             ParametroResistenciaService parametroService) {
+                             ParametroResistenciaService parametroService,
+                             HistoricoDiarioRepository historicos) {
         this.diarios = diarios;
         this.calculo = calculo;
         this.parametroService = parametroService;
+        this.historicos = historicos;
     }
 
     @Transactional
@@ -40,13 +47,18 @@ public class LancamentoService {
         diario.setChuva(request.chuva());
 
         request.ensaios().forEach(ensaio -> adicionarEnsaio(diario, ensaio));
-        return diarios.save(diario).getId();
+        DiarioAmbiental saved = diarios.save(diario);
+        registrarHistorico(saved, "CRIACAO", "Lançamento criado com " + saved.getCorposDeProva().size() + " ensaio(s).");
+        return saved.getId();
     }
 
     @Transactional
     public void atualizar(Long id, LancamentoRequest request) {
         DiarioAmbiental diario = diarios.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Lançamento não encontrado."));
+        if (request.version() != null && !request.version().equals(diario.getVersion())) {
+            throw new OptimisticLockException("O lançamento foi alterado por outro usuário.");
+        }
         validarTemperaturas(request);
         if (diarios.existsByDataRegistroAndIdNot(request.dataRegistro(), id)) {
             throw new IllegalStateException("Já existe lançamento para esta data.");
@@ -59,6 +71,7 @@ public class LancamentoService {
         diario.getCorposDeProva().clear();
         request.ensaios().forEach(ensaio -> adicionarEnsaio(diario, ensaio));
         diarios.save(diario);
+        registrarHistorico(diario, "EDICAO", "Lançamento e ensaios atualizados.");
     }
 
     @Transactional
@@ -66,7 +79,17 @@ public class LancamentoService {
         if (!diarios.existsById(id)) {
             throw new NoSuchElementException("Lançamento não encontrado.");
         }
+        registrarHistorico(diarios.findById(id).orElseThrow(), "EXCLUSAO", "Lançamento excluído.");
         diarios.deleteById(id);
+    }
+
+    @Transactional
+    public void reabrir(Long id) {
+        DiarioAmbiental diario = diarios.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Lançamento não encontrado."));
+        diario.setStatus(StatusDiario.ABERTO);
+        diarios.save(diario);
+        registrarHistorico(diario, "REABERTURA", "Lançamento reaberto para edição.");
     }
 
     private void adicionarEnsaio(DiarioAmbiental diario, br.com.ctn.dto.EnsaioRequest request) {
@@ -105,5 +128,14 @@ public class LancamentoService {
         if (request.temperaturaMinima().compareTo(request.temperaturaMaxima()) > 0) {
             throw new IllegalArgumentException("A temperatura mínima não pode ser maior que a máxima.");
         }
+    }
+
+    private void registrarHistorico(DiarioAmbiental diario, String acao, String descricao) {
+        HistoricoDiario historico = new HistoricoDiario();
+        historico.setDiarioId(diario.getId());
+        historico.setAcao(acao);
+        historico.setVersao(diario.getVersion() == null ? 0L : diario.getVersion());
+        historico.setDescricao(descricao);
+        historicos.save(historico);
     }
 }

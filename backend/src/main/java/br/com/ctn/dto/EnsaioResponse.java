@@ -13,5 +13,6 @@ public record EnsaioResponse(
         BigDecimal compressao2Kn,
         BigDecimal forcaSelecionadaKn,
         BigDecimal mpa,
-        OrigemNotaFiscal origem) {
+        OrigemNotaFiscal origem,
+        String notaFiscalAnexo) {
 }

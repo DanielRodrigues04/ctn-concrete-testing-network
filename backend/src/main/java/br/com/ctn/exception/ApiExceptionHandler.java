@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import jakarta.persistence.OptimisticLockException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -42,5 +43,14 @@ public class ApiExceptionHandler {
                 : List.<Map<String, String>>of();
         return ResponseEntity.status(status).body(new ErrorResponse(Instant.now(), status, "BUSINESS_ERROR",
                 exception.getMessage(), request.getRequestURI(), fieldErrors));
+    }
+
+    @ExceptionHandler(OptimisticLockException.class)
+    public ResponseEntity<ErrorResponse> conflict(
+            OptimisticLockException exception,
+            jakarta.servlet.http.HttpServletRequest request) {
+        return ResponseEntity.status(409).body(new ErrorResponse(
+                Instant.now(), 409, "CONCURRENT_UPDATE", exception.getMessage(),
+                request.getRequestURI(), List.of()));
     }
 }
